@@ -7,8 +7,9 @@
 //       location match its filters, published in the last N days (default 90). Postings already in
 //       my-data/applications.md are hidden unless --all. 🆕 marks postings under 48 hours old.
 //   node scripts/jobs.mjs daily
-//       For the scheduled run: tidy, then scan, keep postings no earlier daily run has seen, write them
-//       to my-data/new-postings.md. Run it on a schedule (GitHub Actions template in templates/github-actions/).
+//       For the scheduled run: tidy, then scan, write to my-data/new-postings.md the postings no earlier
+//       daily run has seen, plus earlier ones still open and not yet in applications.md. Run it on a
+//       schedule (GitHub Actions template in templates/github-actions/).
 //   node scripts/jobs.mjs tidy
 //       Updates the log without asking the user: postings gone from their ATS become "closed",
 //       "to verify" rows older than 30 days become "expired".
@@ -52,15 +53,24 @@ async function daily() {
   const { rows, errors } = await collect(90, false);
   const key = j => `${j.ats}:${j.id}`;
   const fresh = rows.filter(j => !seenBefore.has(key(j)));
+  // Pending: surfaced by an earlier daily run, still open, and not yet reviewed into applications.md
+  // (collect() already leaves logged postings out). Kept so a posting nobody reviewed that day isn't lost.
+  const pendingBefore = new Set(state.pending ?? []);
+  const pending = rows.filter(j => pendingBefore.has(key(j)) && seenBefore.has(key(j)));
   const now = new Date();
 
   mkdirSync(dirname(paths.state), { recursive: true });
-  writeFileSync(paths.state, JSON.stringify({ ...state, lastRun: now.toISOString(), seen: [...new Set([...state.seen, ...rows.map(key)])] }, null, 2));
+  writeFileSync(paths.state, JSON.stringify({
+    ...state, lastRun: now.toISOString(),
+    pending: [...pending, ...fresh].map(key),
+    seen: [...new Set([...state.seen, ...rows.map(key)])],
+  }, null, 2));
 
   const failed = errors.length ? `\n\nBoards that failed:\n${errors.map(e => `- ${e}`).join('\n')}` : '';
   writeFileSync(paths.newPostings, `# New postings\n\nLast daily scan: ${now.toISOString().slice(0, 16).replace('T', ' ')} UTC. ` +
-    `Postings not seen by earlier daily scans and not yet in applications.md. Ask Claude to review them (find-jobs).\n\n` +
-    (fresh.length ? fresh.map(line).join('\n') : '_Nothing new since the last scan._') + failed + '\n');
+    `Ask Claude to review them (find-jobs); a posting stays here until it is in applications.md or closes.\n\n` +
+    `## New today\n\n${fresh.length ? fresh.map(line).join('\n') : '_Nothing new since the last scan._'}\n` +
+    (pending.length ? `\n## Still to review (from earlier scans)\n\n${pending.map(line).join('\n')}\n` : '') + failed + '\n');
 
   console.log(`${fresh.length} new posting(s). Written to ${paths.newPostings}`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `new=${fresh.length}\n`);

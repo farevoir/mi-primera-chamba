@@ -58,16 +58,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NEW: ${{ steps.scan.outputs.new }}
           OWNER: ${{ github.repository_owner }}  # assigned, so GitHub emails you
+        # GitHub's API fails now and then, so calls that are safe to repeat are retried. Issue creation
+        # is not: a call that looks failed may still have created the issue.
         run: |
+          retry() { for i in 1 2 3; do "$@" && return 0; sleep $((i * 15)); done; return 1; }
           today=$(date -u +%F)
           if [ -n "$NEW" ] && [ "$NEW" != "0" ]; then
-            gh label create new-postings --color 1D76DB --description "Daily scan results" --force
-            for n in $(gh issue list --label new-postings --state open --json number -q '.[].number'); do
-              gh issue close "$n" --reason completed
+            retry gh label create new-postings --color 1D76DB --description "Daily scan results" --force
+            for n in $(retry gh issue list --label new-postings --state open --json number -q '.[].number'); do
+              retry gh issue close "$n" --reason completed
             done
             gh issue create --assignee "$OWNER" --label new-postings --title "$NEW new posting(s) — $today" --body-file new-postings.md
           else
-            gh label create scan-status --color BFD4F2 --description "Daily scan ran, nothing new" --force
+            retry gh label create scan-status --color BFD4F2 --description "Daily scan ran, nothing new" --force
             url=$(gh issue create --assignee "$OWNER" --label scan-status --title "No new postings — $today" --body-file new-postings.md)
-            gh issue close "$url" --reason completed
+            retry gh issue close "$url" --reason completed
           fi

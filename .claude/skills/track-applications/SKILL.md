@@ -22,7 +22,7 @@ Keeps `my-data/applications.md` current **without relying on the user to report 
 
 4. **Report**, in one short screen:
    - **Changes made**: what tidy and the mailbox updated, so the user can correct a wrong match.
-   - **New today**: postings in `my-data/new-postings.md` that aren't in the log yet; offer `find-jobs` to review them.
+   - **New today**: postings in `my-data/new-postings.md` (new today and still to review from earlier scans); offer `find-jobs` to review them. Each stays there until it is in the log.
    - **Pending actions found in email**: tests, assessments or scheduling requests with their deadlines.
    - **Interviews**: point to that posting's `job.md` talking points and offer to prepare.
    - **Follow-up due**: rows applied 14+ days ago with no later news; offer a short follow-up or an `outreach` message for the user to send.
