@@ -24,6 +24,28 @@ const feeds = {
       text: htmlToText(j.description ?? ''), employment: j.employmentType,
     }));
   },
+  // https://www.getonbrd.com/api/v0 — public reads, no key; LATAM-focused tech jobs by category slug
+  // (e.g. customer-support, technical-support). Smaller than Himalayas, mostly Spanish-language postings.
+  async getonbrd({ q = 'technical-support', maxPages = 10 }) {
+    const all = [];
+    for (let page = 1; page <= maxPages; page++) {
+      const d = await politeJson(`https://www.getonbrd.com/api/v0/categories/${q}/jobs?per_page=50&page=${page}&expand=["company"]`);
+      all.push(...(d.data ?? []));
+      if (page >= (d.meta?.total_pages ?? 0)) break;
+    }
+    return all.map(({ id, attributes: a }) => {
+      const company = a.company?.data;
+      return {
+        id: `getonbrd:${id}`, company: company?.attributes?.name ?? company?.id, companySlug: company?.id, title: a.title,
+        locations: [...(a.countries ?? []), typeof a.remote_zone === 'string' && a.remote_zone, a.remote_modality === 'fully_remote' && 'Remote'],
+        remote: a.remote_modality === 'fully_remote' || a.remote_modality === 'remote_local',
+        published: a.published_at * 1000, url: a.links?.public_url ?? `https://www.getonbrd.com/jobs/${q}/${id}`,
+        salary: a.min_salary ? `${a.min_salary}–${a.max_salary ?? ''} USD/month` : '',
+        text: htmlToText([a.description, a.projects, a.functions, a.desirable, a.benefits].filter(Boolean).join('\n')),
+        employment: a.remote_modality,
+      };
+    });
+  },
 };
 
 // Keyless feeds are rate limited: one request every ~1.5 s, and on 429 wait as long as the server asks.
@@ -42,7 +64,10 @@ export const FEEDS = Object.keys(feeds);
 
 export async function feed(f) {
   if (!feeds[f.feed]) throw new Error(`unknown feed "${f.feed}"`);
-  return (await feeds[f.feed](f)).map(j => ({ ...j, ats: f.feed, board: f.q ?? '', lead: true }));
+  return (await feeds[f.feed](f)).map(j => ({
+    ...j, ats: f.feed, board: f.q ?? '', lead: true, company: j.company || f.feed, salary: j.salary || '', text: j.text || '',
+    locations: [...new Set(j.locations.filter(Boolean))], published: Number.isFinite(j.published) ? j.published : null,
+  }));
 }
 
 // For a company slug from a feed, the supported ATS boards that answer with postings ("greenhouse/acme").

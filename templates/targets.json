@@ -4,7 +4,9 @@
   "locationInclude": "COUNTRY|CITY|latam|latin america|americas|anywhere|worldwide|global",
   "descriptionInclude": "COUNTRY|latam|latin america",
   "feeds": [
-    { "feed": "himalayas", "q": "support", "country": "COUNTRY_ISO2" }
+    { "feed": "himalayas", "q": "support", "country": "COUNTRY_ISO2" },
+    { "feed": "getonbrd", "q": "technical-support" },
+    { "feed": "getonbrd", "q": "customer-support" }
   ],
   "boards": [
     { "ats": "greenhouse", "board": "gitlab" },
