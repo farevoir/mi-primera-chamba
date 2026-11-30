@@ -76,8 +76,10 @@ function checkCv(src) {
 
   // Standard section names, in the body, so ATS maps them to fields.
   const headings = [...body.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi)].map(m => plain(m[1]).toLowerCase());
-  for (const s of ['experience', 'education', 'skills']) {
-    if (!headings.some(h => h.includes(s))) out.push(`Missing a standard "${s[0].toUpperCase() + s.slice(1)}" heading.`);
+  // Spanish equivalents count too, for CVs written in Spanish.
+  const sections = { experience: ['experiencia'], education: ['educación', 'formación'], skills: ['habilidades', 'competencias'] };
+  for (const [s, alt] of Object.entries(sections)) {
+    if (!headings.some(h => [s, ...alt].some(name => h.includes(name)))) out.push(`Missing a standard "${s[0].toUpperCase() + s.slice(1)}" heading.`);
   }
 
   // Contact details in the body: email, phone with country code.
