@@ -98,13 +98,84 @@ const adapters = {
     const d = await get(`https://api.rippling.com/platform/api/ats/v1/board/${name}/jobs`);
     return d.map(j => ({ id: j.uuid, title: j.name, locations: [j.workLocation?.label], url: j.url }));
   },
+  async pinpoint(name) {
+    const d = await get(`https://${name}.pinpointhq.com/postings.json`);
+    return d.data.map(j => ({
+      id: j.url?.match(/postings\/([0-9a-f-]{36})/i)?.[1] ?? String(j.id), title: j.title,
+      locations: [j.location?.name, j.location?.city, j.location?.province, j.workplace_type === 'remote' && 'Remote'],
+      remote: j.workplace_type === 'remote', published: null, url: j.url,
+      salary: j.compensation_visible ? `${j.compensation_minimum ?? ''}–${j.compensation_maximum ?? ''} ${j.compensation_currency ?? ''}/${j.compensation_frequency ?? ''}` : '',
+      text: htmlToText([j.description, j.key_responsibilities, j.skills_knowledge_expertise, j.benefits].filter(Boolean).join('\n')),
+    }));
+  },
+  async polymer(name) {
+    const base = `https://api.polymer.co/v1/hire/organizations/${name}/jobs`;
+    const all = [];
+    let url = base;
+    for (let page = 1; url && page <= 20; page++) {
+      const d = await get(url);
+      all.push(...(d.items ?? []));
+      const next = d.meta?.next_page;
+      url = d.meta?.is_last || !d.items?.length || !next ? null : String(next).startsWith('http') ? next : `${base}?page=${next}`;
+    }
+    return all.map(j => ({
+      id: String(j.id), company: j.organization_name, title: j.title,
+      locations: [j.display_location, ...(j.remote_restriction_country_list ?? []).map(c => c?.name ?? c), j.country,
+        j.remoteness_pretty === 'Remote' && 'Remote'],
+      remote: j.remoteness_pretty === 'Remote', published: Date.parse(j.published_at), url: j.job_post_url, salary: j.salary_pretty,
+    }));
+  },
+  async gem(name) {
+    const d = await get(`https://api.gem.com/job_board/v0/${name}/job_posts/`);
+    return d.map(j => ({
+      id: String(j.id), title: j.title,
+      locations: [j.location?.name, ...(j.offices ?? []).map(o => o.location?.name ?? o.name), j.location_type === 'remote' && 'Remote'],
+      remote: j.location_type === 'remote', published: Date.parse(j.first_published_at ?? j.created_at), url: j.absolute_url,
+      text: j.content_plain || htmlToText(decode(j.content ?? '')),
+    }));
+  },
+  // Workday has no documented API: this is the list its own careers site calls. Board: "tenant/wdN/site".
+  // Its bot protection answers 429 to fast or unusual clients, so requests are plain and sequential, and the
+  // list is narrowed with the board's `search` text. The list has no description or full location: the
+  // location comes from the posting path ("/job/Mexico-City/...").
+  async workday(name, { search = '' } = {}) {
+    const [tenant, wd, site] = name.split('/');
+    const host = `https://${tenant}.${wd}.myworkdayjobs.com`;
+    const all = [];
+    let total = Infinity;
+    for (let offset = 0; offset < Math.min(total, 400); offset += 20) {
+      const r = await fetch(`${host}/wday/cxs/${tenant}/${site}/jobs`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appliedFacets: {}, limit: 20, offset, searchText: search }),
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const d = await r.json();
+      if (offset === 0) total = d.total ?? 0; // Workday sends the total only with the first page.
+      if (!d.jobPostings?.length) break;
+      all.push(...d.jobPostings);
+    }
+    return all.map(j => ({
+      id: j.externalPath.match(/_([\w-]+)$/)?.[1] ?? j.externalPath, title: j.title,
+      locations: [j.externalPath.split('/')[2]?.replace(/-/g, ' '), /^\d+ Locations$/.test(j.locationsText) ? '' : j.locationsText],
+      remote: /remote/i.test(`${j.externalPath} ${j.locationsText}`) || undefined,
+      published: workdayDate(j.postedOn), url: `${host}/${site}${j.externalPath}`,
+    }));
+  },
 };
+
+// Workday's "Posted 3 Days Ago" -> ms; "Posted 30+ Days Ago" has no usable date.
+function workdayDate(s = '') {
+  if (/30\+/.test(s)) return null;
+  const n = /today/i.test(s) ? 0 : /yesterday/i.test(s) ? 1 : Number(s.match(/(\d+) Days? Ago/i)?.[1]);
+  return Number.isFinite(n) ? Date.now() - n * 864e5 : null;
+}
 
 export const SUPPORTED = Object.keys(adapters);
 
-export async function board(ats, name) {
+// opts.search narrows boards that support it (Workday); other adapters list every open posting.
+export async function board(ats, name, opts = {}) {
   if (!adapters[ats]) throw new Error(`unknown ATS "${ats}"`);
-  return (await adapters[ats](name)).map(j => ({
+  return (await adapters[ats](name, opts)).map(j => ({
     ...j, ats, board: name, company: j.company || name, salary: j.salary || '', text: j.text || '',
     locations: [...new Set(j.locations.filter(Boolean))],
     published: Number.isFinite(j.published) ? j.published : null,
@@ -122,6 +193,9 @@ export async function details(j) {
     } else if (j.ats === 'rippling') {
       const d = await get(`https://api.rippling.com/platform/api/ats/v1/board/${j.board}/jobs/${j.id}`);
       j.text = htmlToText(Object.values(d.description ?? {}).join('\n'));
+    } else if (j.ats === 'polymer') {
+      const d = await get(`https://api.polymer.co/v1/hire/organizations/${j.board}/jobs/${j.id}`);
+      j.text = htmlToText(decode(d.description ?? d.description_html ?? ''));
     } else if (j.ats === 'breezy') {
       const page = await get(j.url, 'text');
       j.text = htmlToText(page.match(/<div class="description"[\s\S]*?<\/div>\s*<\/div>/)?.[0] ?? page.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ''));
@@ -140,13 +214,18 @@ const URL_PATTERNS = [
   ['recruitee', /([\w-]+)\.recruitee\.com\/o\/([\w-]+)/i],
   ['teamtailor', /([\w-]+)\.teamtailor\.com\/jobs\/(\d+)/i],
   ['rippling', /ats\.rippling\.com\/([\w-]+)\/jobs\/([0-9a-f-]{36})/i],
+  ['pinpoint', /([\w-]+)\.pinpointhq\.com\/(?:\w{2}\/)?postings\/([0-9a-f-]{36})/i],
+  ['polymer', /jobs\.polymer\.co\/([\w-]+)\/(\d+)/i],
+  ['gem', /jobs\.gem\.com\/([\w-]+)\/([\w=-]+)/i],
+  // Board "tenant/wdN/site"; the id is the requisition suffix of the posting path.
+  ['workday', /([\w-]+)\.(wd\d+)\.myworkdayjobs\.com\/(?:[a-z]{2}-[A-Z]{2}\/)?([\w-]+)\/job\/[^?#]*_([\w-]+)/i, m => [`${m[1]}/${m[2]}/${m[3]}`, m[4]]],
 ];
 
 // A posting URL -> { ats, board, id }, or null when its ATS has no supported API.
 export function parseUrl(url) {
-  for (const [ats, re] of URL_PATTERNS) {
+  for (const [ats, re, pick = m => [m[1], m[2]]] of URL_PATTERNS) {
     const m = url.match(re);
-    if (m) return { ats, board: m[1], id: m[2] };
+    if (m) { const [board, id] = pick(m); return { ats, board, id }; }
   }
   return null;
 }

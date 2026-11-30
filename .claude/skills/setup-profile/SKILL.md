@@ -24,4 +24,4 @@ Creates everything in `my-data/` that the other skills read. Vocabulary in `GLOS
    `node scripts/html-to-pdf.mjs my-data/profile/cv.html`
    If the script finds no browser, tell the user to install Chrome, Edge or Chromium (or set `CHROME_PATH`). Read the PDF and check that all text appears. Done when the PDF exists and matches `cv-base.md`.
 
-6. **Hand off.** Tell the user what was created and how to use the project from here: ask to "find jobs", paste a posting to get a tailored CV, or ask "how is my search going". Remind them that `my-data/` stays on their machine and out of Git.
+6. **Hand off.** Tell the user what was created and how to use the project from here: ask to "find jobs", paste a posting to get a tailored CV, or ask "how is my search going". Remind them that `my-data/` stays on their machine and out of Git. Offer the LinkedIn checklist from `docs/outreach-and-follow-up.md` (headline with the target title, real location and open to remote, the skills recruiters search for, Open to Work): recruiters search LinkedIn by title, location and skills, so the profile brings inbound messages.

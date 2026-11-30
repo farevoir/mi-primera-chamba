@@ -2,6 +2,7 @@
 // Status words come from its "Statuses:"/"Estados:" line, so the file keeps its language.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { paths } from './paths.mjs';
+import { parseUrl } from './ats.mjs';
 
 const STATUS_COL = 5; // Date | Company | Role | Link | Affinity | Status | Notes
 
@@ -25,7 +26,12 @@ export function knownIds() {
   if (!log) return new Set();
   const ids = log.text.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b\d{7,}\b|\b[0-9A-F]{10}\b|\b[0-9a-f]{12}\b/gi) ?? [];
   const slugs = [...log.text.matchAll(/\/o\/([\w-]+)/g)].map(m => m[1]);
-  return new Set([...ids, ...ids.map(s => s.toLowerCase()), ...slugs]);
+  // Links themselves (feeds such as Himalayas) and ids the URL patterns know (Workday requisitions, Gem ids).
+  const links = log.rows.map(r => (r.link ?? '').toLowerCase().replace(/[?#].*$/, '').replace(/\/+$/, '')).filter(Boolean);
+  const refIds = log.rows.map(r => parseUrl(r.link ?? '')?.id).filter(Boolean);
+  // "company|role", so a feed lead for a posting already logged from its employer's board is recognized.
+  const names = log.rows.map(r => `${r.company}|${r.role}`.toLowerCase().replace(/[^a-z0-9|]+/g, ''));
+  return new Set([...ids, ...ids.map(s => s.toLowerCase()), ...slugs, ...links, ...refIds, ...refIds.map(s => s.toLowerCase()), ...names]);
 }
 
 // changes: Map of row.raw -> new status word.

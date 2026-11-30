@@ -24,7 +24,7 @@ Keeps `my-data/applications.md` current **without relying on the user to report 
    - **Changes made**: what tidy and the mailbox updated, so the user can correct a wrong match.
    - **New today**: postings in `my-data/new-postings.md` (new today and still to review from earlier scans); offer `find-jobs` to review them. Each stays there until it is in the log.
    - **Pending actions found in email**: tests, assessments or scheduling requests with their deadlines.
-   - **Interviews**: point to that posting's `job.md` talking points and offer to prepare.
-   - **Follow-up due**: rows applied 14+ days ago with no later news; offer a short follow-up or an `outreach` message for the user to send.
+   - **Interviews**: point to that posting's `job.md` talking points and offer to prepare. After an interview, offer a thank-you note to send within 24 hours, and a single follow-up a week after the date they gave (two weeks if they gave none).
+   - **Follow-up due**: rows applied 10+ business days ago with no later news and no follow-up noted; offer one short follow-up or an `outreach` message for the user to send. Rows with a follow-up already noted and two more weeks of silence are reported as "silent, move on" (a label in the report only: the status still changes only from email or what the user says).
    - **Ready to tailor**: "new" rows at or above the tailored-CV threshold without a CV.
    - Counts per status, in one line.

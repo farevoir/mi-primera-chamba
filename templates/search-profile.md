@@ -23,8 +23,9 @@ Criteria to accept, discard or mark a job posting **to verify**. Written by the 
 - <e.g. English preferred, Spanish also fine>
 
 ## Salary
-- Minimum: <amount, currency, period>
-- Other currencies → convert at the day's exchange rate.
+- Minimum: <amount, currency, period> (as an employee, with legal benefits).
+- Contractor: a rate with no benefits needs to be roughly 1.3× an employee salary to be worth the same (`docs/remote-latam-work.md`).
+- Other currencies → convert at the day's exchange rate (Mexico: Banxico FIX) and note the rate and date. Hourly × 173 = monthly.
 - Salary not published → **to verify**.
 
 ## Dealbreakers

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Job postings straight from public ATS APIs, no AI and no npm dependencies:
-// the mechanical part of the job search, done by code. Adapters live in lib/ats.mjs.
+// the mechanical part of the job search, done by code. Adapters live in lib/ats.mjs; aggregator feeds
+// (targets.json "feeds", e.g. Himalayas by country) live in lib/feeds.mjs and yield leads to verify.
 //
 //   node scripts/jobs.mjs scan [--days N] [--all]
 //       Checks every board in my-data/profile/targets.json and prints open postings whose title and
@@ -20,6 +21,7 @@ import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync } fr
 import { dirname } from 'node:path';
 import { paths } from './lib/paths.mjs';
 import { board, details, parseUrl, pool, SUPPORTED } from './lib/ats.mjs';
+import { feed, probeBoards } from './lib/feeds.mjs';
 import { readLog, knownIds, setStatuses } from './lib/log.mjs';
 import { day } from './lib/text.mjs';
 
@@ -43,6 +45,8 @@ async function scan() {
     `Matches in last ${days} days: ${rows.length + (showAll ? 0 : logged)} (${logged} already in applications.md${showAll ? '' : ', hidden'}).`);
   rows.forEach(j => console.log(line(j)));
   if (errors.length) console.log(`\nBoards that failed (fix or remove in targets.json):\n${errors.map(e => `- ${e}`).join('\n')}`);
+  const add = await suggestBoards(rows);
+  if (add.length) console.log(`\nBoards found for feed companies (add to targets.json):\n${add.map(b => `- ${b}`).join('\n')}`);
 }
 
 async function daily() {
@@ -66,7 +70,9 @@ async function daily() {
     seen: [...new Set([...state.seen, ...rows.map(key)])],
   }, null, 2));
 
-  const failed = errors.length ? `\n\nBoards that failed:\n${errors.map(e => `- ${e}`).join('\n')}` : '';
+  const add = await suggestBoards(fresh);
+  const failed = (errors.length ? `\n\nBoards that failed:\n${errors.map(e => `- ${e}`).join('\n')}` : '') +
+    (add.length ? `\n\nBoards found for feed companies (add to targets.json):\n${add.map(b => `- ${b}`).join('\n')}` : '');
   writeFileSync(paths.newPostings, `# New postings\n\nLast daily scan: ${now.toISOString().slice(0, 16).replace('T', ' ')} UTC. ` +
     `Ask Claude to review them (find-jobs); a posting stays here until it is in applications.md or closes.\n\n` +
     `## New today\n\n${fresh.length ? fresh.map(line).join('\n') : '_Nothing new since the last scan._'}\n` +
@@ -87,17 +93,18 @@ async function tidy() {
   const changes = new Map();
 
   // Closed: an active row whose ATS board no longer lists its posting.
+  // Workday boards are only searched, never listed in full: each row is looked up by its own id.
   const byBoard = new Map();
   for (const r of log.rows) {
     const ref = active.has(r.status) && parseUrl(r.link ?? '');
     if (!ref) continue;
-    const k = `${ref.ats}/${ref.board}`;
+    const k = ref.ats === 'workday' ? `${ref.ats}/${ref.board}/${ref.id}` : `${ref.ats}/${ref.board}`;
     if (!byBoard.has(k)) byBoard.set(k, { ref, rows: [] });
     byBoard.get(k).rows.push({ r, id: ref.id.toLowerCase() });
   }
   await pool([...byBoard.values()], 6, async ({ ref, rows }) => {
     let open;
-    try { open = new Set((await board(ref.ats, ref.board)).map(j => j.id.toLowerCase())); } catch { return; }
+    try { open = new Set((await board(ref.ats, ref.board, { search: ref.id })).map(j => j.id.toLowerCase())); } catch { return; }
     for (const { r, id } of rows) if (!open.has(id)) changes.set(r.raw, closed);
   });
 
@@ -118,7 +125,7 @@ async function posting() {
     console.error(`Not a posting URL from a supported ATS (${SUPPORTED.join(', ')}). Read this page another way.`);
     process.exit(1);
   }
-  const jobs = await board(ref.ats, ref.board);
+  const jobs = await board(ref.ats, ref.board, { search: ref.id });
   const found = jobs.find(x => x.id.toLowerCase() === ref.id.toLowerCase());
   if (!found) return console.log(`NOT FOUND on the ${ref.ats} board "${ref.board}" (${jobs.length} open postings): the posting is most likely closed.`);
   const j = await details(found);
@@ -143,8 +150,15 @@ async function collect(days, showAll) {
   const known = knownIds();
 
   const results = await pool(cfg.boards, 6, async b => {
-    try { return { b, jobs: await board(b.ats, b.board) }; } catch (e) { return { b, error: e.message }; }
+    try { return { b, jobs: await board(b.ats, b.board, { search: b.search }) }; } catch (e) { return { b, error: e.message }; }
   });
+  // Aggregator feeds (targets.json "feeds") go last, so a posting also found on its employer's board keeps that row.
+  for (const f of cfg.feeds ?? []) {
+    try { results.push({ b: { ats: f.feed, board: f.q }, jobs: await feed(f) }); }
+    catch (e) { results.push({ b: { ats: f.feed, board: f.q }, error: e.message }); }
+  }
+  const sameJob = j => `${j.company}|${j.title}`.toLowerCase().replace(/[^a-z0-9|]+/g, '');
+  const onBoards = new Set();
 
   const rows = [], errors = [];
   let total = 0, logged = 0;
@@ -160,22 +174,43 @@ async function collect(days, showAll) {
     total += byId.size;
     for (const j of byId.values()) {
       if (!titleRe.test(j.title) || excludeRe?.test(j.title)) continue;
+      if (!j.lead) onBoards.add(sameJob(j));
       if (j.published && j.published < since) continue;
       const where = j.locations.join(' / ');
       const textMatch = !locRe.test(where) && descRe.test(j.text.slice(0, 4000));
       if (!locRe.test(where) && !textMatch) continue;
-      const isKnown = known.has(j.id);
+      if (j.lead && onBoards.has(sameJob(j))) continue;
+      const isKnown = known.has(j.id) || known.has(j.id.toLowerCase()) || known.has(normUrl(j.url)) || (j.lead && known.has(sameJob(j)));
       if (isKnown) { logged++; if (!showAll) continue; }
-      rows.push({ ...j, where, flag: textMatch ? 'location only in description' : '', known: isKnown });
+      const flag = [textMatch && 'location only in description', j.lead && `lead via ${j.ats}: confirm on the employer's site`]
+        .filter(Boolean).join('; ');
+      rows.push({ ...j, where, flag, known: isKnown });
     }
   }
   rows.sort((a, b) => (b.published ?? 0) - (a.published ?? 0));
-  return { rows, errors, total, logged, boards: cfg.boards.length };
+  return { rows, errors, total, logged, boards: cfg.boards.length + (cfg.feeds?.length ?? 0) };
+}
+
+// Supported ATS boards of the companies that feed leads came from, when targets.json doesn't watch them yet.
+async function suggestBoards(rows) {
+  const cfg = JSON.parse(readFileSync(paths.targets, 'utf8'));
+  const watched = new Set(cfg.boards.map(b => String(b.board).toLowerCase()));
+  const slugs = [...new Set(rows.filter(j => j.lead && j.companySlug).map(j => j.companySlug.toLowerCase()))]
+    .filter(s => !watched.has(s)).slice(0, 30);
+  return (await pool(slugs, 4, probeBoards)).flat();
+}
+
+function normUrl(u = '') {
+  return u.toLowerCase().replace(/[?#].*$/, '').replace(/\/+$/, '');
 }
 
 function line(j) {
   const fresh = j.published && Date.now() - j.published < 2 * DAY;
-  return `- ${fresh ? '🆕 ' : ''}${j.company} | ${j.title} | ${j.where || 'location not shown'} | ${day(j.published)} | ${j.url}` +
+  // Feeds list every accepted country: keep the line readable.
+  const where = j.locations.length > 4
+    ? `${j.locations.filter(l => /mexico|méxico|latam|latin america/i.test(l)).join(' / ') || j.locations[0]} (+${j.locations.length - 1} more)`
+    : j.where;
+  return `- ${fresh ? '🆕 ' : ''}${j.company} | ${j.title} | ${where || 'location not shown'} | ${day(j.published)} | ${j.url}` +
     `${j.flag ? ` | ${j.flag}` : ''}${j.known ? ' | ALREADY LOGGED' : ''}`;
 }
 

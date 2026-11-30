@@ -23,8 +23,12 @@ Query `{role} {place} remote`, one call per domain group:
 | Recruitee | `recruitee.com` | subdomain |
 | Teamtailor | `teamtailor.com` | subdomain |
 | Rippling | `ats.rippling.com` | path segment after the domain |
+| Pinpoint | `pinpointhq.com` | subdomain |
+| Polymer | `jobs.polymer.co` | path segment after the domain |
+| Gem | `jobs.gem.com` | path segment after the domain |
+| Workday | `myworkdayjobs.com` | `tenant/wdN/site` from `https://{tenant}.{wdN}.myworkdayjobs.com/{locale}/{site}/job/...`, plus `"search": "support"` in the board entry. One tenant covers a whole multinational; Workday rate limits, so add few of them. |
 
-Not covered by the script yet (read with the web-fetch agent): `jobs.jobvite.com`, `bamboohr.com`, `jobs.personio.de`, `pinpointhq.com`, `myworkdayjobs.com`.
+Not covered by the script (read with the web-fetch agent): `jobs.jobvite.com`, `bamboohr.com`, `jobs.personio.de` and ATSs that need an employer token (`docs/job-sources.md`).
 
 ## 2. Company career pages
 

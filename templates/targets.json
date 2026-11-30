@@ -3,6 +3,9 @@
   "titleExclude": "senior|\\bsr\\.?\\b|lead|manager|principal|director|staff|head of|\\biii\\b|\\biv\\b|sales|account executive",
   "locationInclude": "COUNTRY|CITY|latam|latin america|americas|anywhere|worldwide|global",
   "descriptionInclude": "COUNTRY|latam|latin america",
+  "feeds": [
+    { "feed": "himalayas", "q": "support", "country": "COUNTRY_ISO2" }
+  ],
   "boards": [
     { "ats": "greenhouse", "board": "gitlab" },
     { "ats": "greenhouse", "board": "canonical" },
