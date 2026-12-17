@@ -9,13 +9,13 @@ Keeps `my-data/applications.md` current **without relying on the user to report 
 
 ## Steps
 
-1. **Tidy.** Run `node scripts/jobs.mjs tidy`: postings gone from their employer's ATS become closed, and stale "to verify" rows become expired.
+1. **Tidy.** Run `node scripts/jobs.mjs tidy`: postings gone from their employer's ATS or from the feed that listed them become closed, Workable short links are completed (or closed when they lead to "job not found"), and stale "to verify" rows become expired.
 
 2. **Read application emails.** When a Gmail or Outlook connector is available, search each connected mailbox for messages received since `mailCheckedAt` in `my-data/.state/scan-state.json` (first time: the last 30 days):
    - Confirmations: `"thank you for applying" OR "thanks for applying" OR "application received" OR "received your application"`.
    - Outcomes: `unfortunately OR "other candidates" OR "not moving forward" OR interview OR "next steps" OR assessment`.
    Add Spanish equivalents when the profile accepts Spanish postings (`"tu postulación" OR lamentamos OR entrevista`). Read a message in full only when its summary doesn't make the outcome clear.
-   For each message from an employer or ATS, match it to a row by company and role, then update: confirmation → applied (with date), invitation to talk or a test → interview, rejection or "position filled" → rejected, offer → offer. A confirmation for a posting not in the log gets a new row, marked as found by email. Ignore every other email and keep nothing from it. Never reply, label, move or delete mail. Then set `mailCheckedAt` to now.
+   For each message from an employer or ATS, match it to a row by company and role, then update: confirmation → applied (with date), invitation to talk or a test → interview, rejection or "position filled" → rejected, offer → offer. A confirmation for a posting not in the log gets a new row, marked as found by email. Ignore every other email and keep nothing from it. Never reply, move or delete mail. Label it only when `notes.md` says the user asked for labels: then add the label they chose for its kind (confirmation, interview, rejection, pending action such as a test or video) to each matched message, including the user's own replies in that thread; never remove a label. Then set `mailCheckedAt` to now.
    Done when every application email since the last check is reflected in the log.
 
 3. **Apply what the user said.** For news the user gave in the conversation, update the matching row with a dated note; ask only when more than one row could match.

@@ -47,7 +47,8 @@ const adapters = {
     return d.jobs.map(j => ({
       id: j.shortcode, company: d.name, title: j.title,
       locations: [...(j.locations ?? []).map(l => [l.city, l.region, l.country].filter(Boolean).join(', ')), j.country],
-      remote: j.telecommuting, published: Date.parse(j.published_on ?? j.created_at), url: j.url ?? j.application_url,
+      // The API gives the short link (apply.workable.com/j/ID), which names no account: build the full one.
+      remote: j.telecommuting, published: Date.parse(j.published_on ?? j.created_at), url: `https://apply.workable.com/${name}/j/${j.shortcode}/`,
       text: htmlToText(j.description ?? ''),
     }));
   },
@@ -228,6 +229,20 @@ export function parseUrl(url) {
     if (m) { const [board, id] = pick(m); return { ats, board, id }; }
   }
   return null;
+}
+
+// Workable short links (apply.workable.com/j/ID) redirect to the account's posting while it is open and to
+// /oops once it closes. Returns the full URL, 'closed', or null when the link is not a short link or can't be read.
+export async function resolveShortLink(url) {
+  const m = url.match(/apply\.workable\.com\/j\/([0-9A-F]{10})/i);
+  if (!m) return null;
+  try {
+    const r = await fetch(`https://apply.workable.com/j/${m[1]}`, { redirect: 'manual', headers: HEADERS });
+    const loc = (r.headers.get('location') ?? '').replace(/^https?:\/\/[^/]+/, '');
+    if (/\/oops/.test(loc)) return 'closed';
+    const full = loc.match(/^\/?([\w-]+)\/j\/([0-9A-F]{10})/i);
+    return full ? `https://apply.workable.com/${full[1]}/j/${full[2]}/` : null;
+  } catch { return null; }
 }
 
 // Runs fn over items with at most `size` requests in flight.

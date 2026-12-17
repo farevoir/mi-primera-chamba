@@ -59,7 +59,7 @@ Keep `my-data/` in a **private** GitHub repo and let GitHub Actions run the scan
 
 1. Make `my-data/` its own private repo: `git -C my-data init`, commit, then `gh repo create <you>/<name>-data --private --source my-data --push`.
 2. Copy [`templates/github-actions/daily-scan.yml`](templates/github-actions/daily-scan.yml) to `my-data/.github/workflows/` and push. Set the repository variable `TOOL_REPO` if you use a fork of this repo.
-3. On your computer, the project's Claude Code hooks pull `my-data/` when a session starts and push it when Claude finishes a reply (`scripts/sync-data.mjs`), so both sides stay in sync.
+3. On your computer, the project's Claude Code hooks pull `my-data/` when a session starts and push it when Claude finishes a reply (`scripts/sync-data.mjs`), so both sides stay in sync. Set a git identity for the data repo first (`git -C my-data config user.name "..."` and `user.email`), or nothing can be committed. Conflicts in the files the scan regenerates are merged automatically; any other conflict, and any failed push, is reported at the start of the next session.
 
 Prefer to keep everything local? Schedule `node scripts/jobs.mjs daily` with Task Scheduler or cron and read `my-data/new-postings.md`.
 
@@ -88,7 +88,8 @@ scripts/
 ├── jobs.mjs                scan · daily · tidy · posting (public ATS APIs, no AI)
 ├── html-to-pdf.mjs         HTML → PDF with a local Chromium browser, plus CV checks
 ├── sync-data.mjs           Pulls/pushes my-data/ when it is a private git repo (Claude Code hooks)
-└── lib/                    Shared code: ATS adapters, log reader, paths, text helpers
+└── lib/                    Shared code: ATS adapters, feeds, log reader, CV checks, paths, text helpers
+test/                       node --test test/ (no dependencies)
 ```
 
 You can also render any CV by hand:
@@ -116,6 +117,7 @@ node scripts/html-to-pdf.mjs my-data/profile/cv.html
 
 - **Criteria:** edit `my-data/profile/search-profile.md` or say *"change my search criteria"*.
 - **Companies to watch:** add boards to `my-data/profile/targets.json` (e.g. `{ "ats": "greenhouse", "board": "gitlab" }`), then run `node scripts/jobs.mjs scan`.
+- **Noise from feeds:** in `targets.json`, `companyExclude` (a regex) drops companies you never want, and `salaryFloorUSDMonthly` drops feed postings whose published USD pay tops out below it. `titleExclude` drops titles.
 - **CV design:** edit `templates/cv-template.html` before setup, or `my-data/profile/cv.html` after it. Keep it single-column.
 - **Better sources for your country:** `find-jobs` appends what worked to the "Source notes" section of your profile.
 

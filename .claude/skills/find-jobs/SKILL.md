@@ -11,6 +11,8 @@ Code does the mechanical reading; you spend judgment on discovery and scoring. `
 
 ## Steps
 
+0. **Catch up on applications from email.** When a Gmail or Outlook connector is available, run step 2 of `track-applications` first (mail since `mailCheckedAt`), so postings the user applied to outside this project are in the log, and the scan below hides them. Mention what it changed in one line of the delivery.
+
 1. **Load context.** Read `my-data/profile/search-profile.md` (including "Source notes"), `my-data/profile/cv-base.md` and `my-data/profile/confirmed-skills.md`.
 
 2. **Scan target companies and feeds.** Run `node scripts/jobs.mjs scan`. It checks every board in `my-data/profile/targets.json` and prints matching postings from the last 90 days that aren't logged yet. ATS APIs list only open postings, so a board row is open. Rows marked "lead via <feed>" come from an aggregator feed (`feeds` in `targets.json`, e.g. Himalayas filtered by country): verify them in step 4. Add the boards it lists under "Boards found for feed companies" to `targets.json`; remove or fix any board it reports as failed.

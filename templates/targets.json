@@ -3,6 +3,8 @@
   "titleExclude": "senior|\\bsr\\.?\\b|lead|manager|principal|director|staff|head of|\\biii\\b|\\biv\\b|sales|account executive",
   "locationInclude": "COUNTRY|CITY|latam|latin america|americas|anywhere|worldwide|global",
   "descriptionInclude": "COUNTRY|latam|latin america",
+  "companyExclude": "^mercor$",
+  "salaryFloorUSDMonthly": 1000,
   "feeds": [
     { "feed": "himalayas", "q": "support", "country": "COUNTRY_ISO2" },
     { "feed": "getonbrd", "q": "technical-support" },

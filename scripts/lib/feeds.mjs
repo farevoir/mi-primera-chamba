@@ -21,6 +21,7 @@ const feeds = {
       locations: j.locationRestrictions?.length ? j.locationRestrictions : ['Worldwide'], remote: true,
       published: j.pubDate * 1000, url: j.guid,
       salary: j.minSalary ? `${j.minSalary}–${j.maxSalary ?? ''} ${j.currency ?? ''}/${j.salaryPeriod ?? ''}` : '',
+      pay: j.minSalary ? { max: j.maxSalary || j.minSalary, currency: j.currency, period: j.salaryPeriod } : null,
       text: htmlToText(j.description ?? ''), employment: j.employmentType,
     }));
   },
@@ -41,6 +42,7 @@ const feeds = {
         remote: a.remote_modality === 'fully_remote' || a.remote_modality === 'remote_local',
         published: a.published_at * 1000, url: a.links?.public_url ?? `https://www.getonbrd.com/jobs/${q}/${id}`,
         salary: a.min_salary ? `${a.min_salary}–${a.max_salary ?? ''} USD/month` : '',
+        pay: a.min_salary ? { max: a.max_salary || a.min_salary, currency: 'USD', period: 'month' } : null,
         text: htmlToText([a.description, a.projects, a.functions, a.desirable, a.benefits].filter(Boolean).join('\n')),
         employment: a.remote_modality,
       };
@@ -62,7 +64,15 @@ async function politeJson(url) {
 
 export const FEEDS = Object.keys(feeds);
 
-export async function feed(f) {
+// One fetch per feed per run: `daily` tidies (which checks feed rows) and then scans the same feeds.
+const memo = new Map();
+export function feed(f) {
+  const key = JSON.stringify(f);
+  if (!memo.has(key)) memo.set(key, fetchFeed(f).catch(e => { memo.delete(key); throw e; }));
+  return memo.get(key);
+}
+
+async function fetchFeed(f) {
   if (!feeds[f.feed]) throw new Error(`unknown feed "${f.feed}"`);
   return (await feeds[f.feed](f)).map(j => ({
     ...j, ats: f.feed, board: f.q ?? '', lead: true, company: j.company || f.feed, salary: j.salary || '', text: j.text || '',

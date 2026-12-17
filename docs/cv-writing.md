@@ -62,6 +62,17 @@ Researched notes on how ATS software and recruiters actually read a CV, and what
 - **References**: on request. **Photo, age, marital status**: see section 5.
 - **Soft skills**: shown in bullets; argued in the interview with STAR stories.
 
+## 7. Not reading as AI-written (2026 update)
+
+- **Recruiters believe they can tell, and generic output gets rejected.** [vendor survey] Resume Genius 2026 (1,000 US hiring managers, Pollfish): 80% say they can spot an AI-written resume at a glance. The signs they cite: unnatural phrasing or tone (51%), repetitive or overly generic language (44%), vague or inflated descriptions (41%), buzzword-heavy writing (41%), "perfect grammar with no variation" (39%), formatting habits such as em dashes (32%), incorrect or irrelevant details (27%). Other surveys quoted second-hand put the share who reject resumes they think are AI-made between ~20% and ~50%; Resume Now's version is that employers reject AI resumes "that lack personalization", which points at generic output rather than AI use itself.
+- **Trust is low on both sides.** [vendor survey] Greenhouse 2025 AI in Hiring Report (4,100+ job seekers, recruiters and hiring managers, US/UK/IE/DE): 76% of hiring managers say AI makes authenticity harder to judge; 55% of employers saw applicants claim skills they don't have; a quarter saw keywords hidden for AI reviewers. A later Greenhouse survey (press coverage) reports that most US recruiters believe they have rejected real candidates as suspected AI. Consequence: a CV that merely *looks* generated can cost a real candidate the interview.
+- **Word tells.** [vendor analysis, not peer reviewed] FreeCV generated 500 ChatGPT resumes and counted words: proficient and detail-oriented (44%), proven track record (43%), results-driven (40%), foster (38%), utilize (37%), leverage and comprehensive (36%), streamline (30%), stakeholder (29%), dynamic (27%), facilitate (25%), spearheaded (15%), seamless (8%). Velyq lists the same family (leveraging, passionate, spearheaded, showcasing, pivotal) and its French equivalents ("orienté résultats", "passionné par"). No single word disqualifies; density is the tell.
+- **Structural tells.** [vendor analysis] Em dashes in 92% of the ChatGPT resumes (~4 each); tricolons (more than two per resume); ~24 bullets per resume; bullets of uniform length (~12–14 words) that all open with a past-tense verb; unfilled "[X]%" placeholders; identical openings across roles. Velyq's fix: swap buzzwords for a plain verb plus a verifiable fact, replace em dashes, break one tricolon, add two or three short bullets to vary rhythm, then recheck that hard skills are still present.
+- **Mirroring and inflation.** [guidance] SHRM's recruiter: every posting keyword present reads like "reading the job description"; no metrics looks "a little too generic"; duties matching every posting bullet suggest inflation. (Already covered in section 2.)
+- **Repetition across sections.** No source treats it as a separate sign, but "repetitive language" (44%) covers it, and the effect is the same: on a one-page CV the same channel or tool list in Skills, a "Technologies" line and two bullets reads as filler. This project's user flagged it directly (twice).
+- **Summary.** Resume Genius reports 90% of hiring managers like "a clear summary", while the same survey's top tells are generic and repetitive language, which is what most summaries contain. Reconciled for this project: no Summary unless it says something no other section shows (see tailor-cv).
+- **Caveats.** Most numbers here come from companies that sell resume or hiring products; treat them as direction, not measurement. Detection software is unreliable (OpenAI withdrew its own classifier), so the risk is a human reader's impression, not a filter.
+
 ## Sources
 
 - Greenhouse Support, [Application rules overview](https://support.greenhouse.io/hc/en-us/articles/203105595-Application-Rules-Overview)
@@ -96,6 +107,10 @@ Researched notes on how ATS software and recruiters actually read a CV, and what
 - jobseeker.com, [Guía para hacer un currículum vitae para México](https://www.jobseeker.com/es/curriculum-vitae/articulos/curriculum-mexicano)
 - SCJN, [ADR 1958/2020 (age limits in job offers)](https://www.scjn.gob.mx/sites/default/files/primera-sala/sentencias/2021-11/ENGROSE%20-%20JLGAC%20-%20ADR%201958-2020%20%20%28discriminaci%C3%B3n%20por%20oferta%20laboral%20y%20edad%29.docx)
 - RAE, [Diccionario panhispánico de dudas: abreviatura](https://www.rae.es/dpd/abreviatura)
+- Resume Genius, [2026 Hiring Insights Report](https://resumegenius.com/blog/job-hunting/hiring-insights-report)
+- Greenhouse, [2025 AI in Hiring Report](https://cdn.prod.website-files.com/6668a687e71e2722fccb8357/691b3f85d9304d0f30b57773_3274b13134499af4515ec383ff3b1f01_Greenhouse-2025_AI_in_Hiring_Report.pdf); Fast Company, [Employers are rejecting real candidates because they think their applications are AI-generated](https://www.fastcompany.com/91651591/employers-are-rejecting-real-candidates-because-they-think-their-applications-are-ai-generated)
+- FreeCV, [The 14 words that make your resume look AI written](https://freecv.org/blog/words-that-make-resume-look-ai-written)
+- Velyq, [AI in your resume: the 3 traces recruiters detect in 2026](https://velyq.com/en/blog/ia-cv-detection-3-traces)
 
 ## Implications for tailor-cv
 

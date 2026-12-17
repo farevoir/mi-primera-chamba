@@ -21,25 +21,33 @@ export function readLog() {
 }
 
 // Ids of every logged posting (ATS ids, numeric ids, Recruitee slugs), for deduplication.
+// Ids are read only from URLs (link column or notes), so a phone number or salary in a note never hides a posting.
 export function knownIds() {
   const log = readLog();
   if (!log) return new Set();
-  const ids = log.text.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b\d{7,}\b|\b[0-9A-F]{10}\b|\b[0-9a-f]{12}\b/gi) ?? [];
-  const slugs = [...log.text.matchAll(/\/o\/([\w-]+)/g)].map(m => m[1]);
+  const urls = (log.text.match(/https?:\/\/[^\s|)]+/g) ?? []).join(' ');
+  const ids = urls.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b\d{7,}\b|\b[0-9A-F]{10}\b|\b[0-9a-f]{12}\b/gi) ?? [];
+  const slugs = [...urls.matchAll(/\/o\/([\w-]+)/g)].map(m => m[1]);
   // Links themselves (feeds such as Himalayas) and ids the URL patterns know (Workday requisitions, Gem ids).
   const links = log.rows.map(r => (r.link ?? '').toLowerCase().replace(/[?#].*$/, '').replace(/\/+$/, '')).filter(Boolean);
   const refIds = log.rows.map(r => parseUrl(r.link ?? '')?.id).filter(Boolean);
   // "company|role", so a feed lead for a posting already logged from its employer's board is recognized.
   const names = log.rows.map(r => `${r.company}|${r.role}`.toLowerCase().replace(/[^a-z0-9|]+/g, ''));
-  return new Set([...ids, ...ids.map(s => s.toLowerCase()), ...slugs, ...links, ...refIds, ...refIds.map(s => s.toLowerCase()), ...names]);
+  // Rows with no posting link (found in application emails) can only be matched by company and role,
+  // for board postings too. Rows with a link don't take part: one company often posts several jobs
+  // under the same title.
+  const unlinked = log.rows.filter(r => !/^https?:\/\//.test(r.link ?? ''))
+    .map(r => `name:${r.company.replace(/\(.*?\)/g, '')}|${r.role}`.toLowerCase().replace(/[^a-z0-9|:]+/g, ''));
+  return new Set([...ids, ...ids.map(s => s.toLowerCase()), ...slugs, ...links, ...refIds, ...refIds.map(s => s.toLowerCase()), ...names, ...unlinked]);
 }
 
-// changes: Map of row.raw -> new status word.
-export function setStatuses(log, changes) {
+// changes: Map of row.raw -> { status?, link? }. Rewrites only those cells of each row.
+export function updateRows(log, changes) {
   let out = log.text;
-  for (const [raw, status] of changes) {
+  for (const [raw, { status, link }] of changes) {
     const cells = raw.split('|');
-    cells[STATUS_COL + 1] = ` ${status} `;
+    if (status) cells[STATUS_COL + 1] = ` ${status} `;
+    if (link) cells[4] = ` ${link} `;
     out = out.replace(raw, cells.join('|'));
   }
   writeFileSync(paths.log, out);

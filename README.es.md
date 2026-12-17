@@ -57,7 +57,7 @@ Guarda `my-data/` en un repo **privado** de GitHub y deja que GitHub Actions cor
 
 1. Convierte `my-data/` en su propio repo privado: `git -C my-data init`, haz commit y luego `gh repo create <tú>/<nombre>-data --private --source my-data --push`.
 2. Copia [`templates/github-actions/daily-scan.yml`](templates/github-actions/daily-scan.yml) a `my-data/.github/workflows/` y haz push. Define la variable de repositorio `TOOL_REPO` si usas un fork de este repo.
-3. En tu computadora, los hooks de Claude Code del proyecto bajan `my-data/` al iniciar sesión y lo suben cuando Claude termina cada respuesta (`scripts/sync-data.mjs`), así ambos lados quedan sincronizados.
+3. En tu computadora, los hooks de Claude Code del proyecto bajan `my-data/` al iniciar sesión y lo suben cuando Claude termina cada respuesta (`scripts/sync-data.mjs`), así ambos lados quedan sincronizados. Antes, configura una identidad de git para el repo de datos (`git -C my-data config user.name "..."` y `user.email`), o no se podrá guardar nada. Los conflictos en los archivos que el escaneo regenera se resuelven solos; cualquier otro conflicto, o un push fallido, se avisa al iniciar la siguiente sesión.
 
 ¿Prefieres que todo quede local? Programa `node scripts/jobs.mjs daily` con el Programador de tareas o cron y revisa `my-data/new-postings.md`.
 
@@ -86,7 +86,8 @@ scripts/
 ├── jobs.mjs                scan · daily · tidy · posting (APIs públicas de ATS, sin IA)
 ├── html-to-pdf.mjs         HTML → PDF con un navegador Chromium local, más revisión del CV
 ├── sync-data.mjs           Baja y sube my-data/ cuando es un repo git privado (hooks de Claude Code)
-└── lib/                    Código compartido: adaptadores de ATS, lector del registro, rutas, texto
+└── lib/                    Código compartido: adaptadores de ATS, feeds, lector del registro, revisiones del CV, rutas, texto
+test/                       node --test test/ (sin dependencias)
 ```
 
 También puedes generar cualquier CV a mano:
@@ -114,6 +115,7 @@ node scripts/html-to-pdf.mjs my-data/profile/cv.html
 
 - **Criterios:** edita `my-data/profile/search-profile.md` o di *"cambia mis criterios de búsqueda"*.
 - **Empresas a vigilar:** agrega tableros a `my-data/profile/targets.json` (p. ej. `{ "ats": "greenhouse", "board": "gitlab" }`) y corre `node scripts/jobs.mjs scan`.
+- **Ruido de los feeds:** en `targets.json`, `companyExclude` (una regex) descarta empresas que nunca quieres, y `salaryFloorUSDMonthly` descarta vacantes de feeds cuyo pago publicado en USD no llega a ese mínimo. `titleExclude` descarta títulos.
 - **Diseño del CV:** edita `templates/cv-template.html` antes de configurar tu perfil, o `my-data/profile/cv.html` después. Mantenlo a una columna.
 - **Mejores fuentes para tu país:** `find-jobs` anota lo que funcionó en la sección "Source notes" de tu perfil.
 
